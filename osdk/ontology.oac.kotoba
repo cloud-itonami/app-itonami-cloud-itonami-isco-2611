@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isco-2611
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.legalpracticeisco2611.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isco-2611")
+  (:iri-base "https://itonami.cloud/ns/legal-practice-isco-2611#")
+
+  (class :legal-practice-isco-2611/CaseFile
+    (:extends [:kotoba/Resource])
+    (:implements [:legal-practice-isco-2611/DomainGovernedArtifact])
+    (:primary-key :legal-practice-isco-2611/entityId)
+    (:required [:legal-practice-isco-2611/entityId :legal-practice-isco-2611/matterTitle :legal-practice-isco-2611/matterType :legal-practice-isco-2611/openedAt :legal-practice-isco-2611/isActive :legal-practice-isco-2611/priorityScore])
+    (:invariant "Every DocumentRecord and PartyRecord must carry a non-empty sourceProvenance field; this cannot be overridden by any action.")
+    (:meaning "Hard invariant enforcement"))
+
+  (class :legal-practice-isco-2611/DocumentRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:legal-practice-isco-2611/DomainGovernedArtifact])
+    (:primary-key :legal-practice-isco-2611/entityId)
+    (:required [:legal-practice-isco-2611/entityId :legal-practice-isco-2611/documentType :legal-practice-isco-2611/sourceProvenance :legal-practice-isco-2611/bindingHash :legal-practice-isco-2611/scannedAt :legal-practice-isco-2611/isBound])
+    (:invariant "No PracticeActor may transition to :commit state without passing through :govern and receiving governor approval.")
+    (:meaning "Decision gating"))
+
+  (class :legal-practice-isco-2611/PracticeActor
+    (:extends [:kotoba/Resource])
+    (:implements [:legal-practice-isco-2611/DomainGovernedArtifact])
+    (:primary-key :legal-practice-isco-2611/entityId)
+    (:required [:legal-practice-isco-2611/entityId :legal-practice-isco-2611/actorState :legal-practice-isco-2611/lastTransitionAt :legal-practice-isco-2611/escalationCount :legal-practice-isco-2611/isHeld :legal-practice-isco-2611/confidenceScore])
+    (:invariant "AuditLedgerEntry records are append-only; once written, isImmutable is always true and no mutation action may modify existing entries.")
+    (:meaning "Audit trail integrity"))
+
+  (class :legal-practice-isco-2611/GovernorPolicy
+    (:extends [:kotoba/Resource])
+    (:implements [:legal-practice-isco-2611/DomainGovernedArtifact])
+    (:primary-key :legal-practice-isco-2611/entityId)
+    (:required [:legal-practice-isco-2611/entityId :legal-practice-isco-2611/policyName :legal-practice-isco-2611/hardInvariants :legal-practice-isco-2611/softConstraints :legal-practice-isco-2611/lastEvaluatedAt :legal-practice-isco-2611/isActive])
+    (:invariant "PracticeActor transitions follow the graph :intake -> :advise -> :govern -> :decide -> (:commit | :request-approval | :hold); no other trans")
+    (:meaning "Workflow orchestration"))
+
+  (class :legal-practice-isco-2611/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:legal-practice-isco-2611/DomainGovernedArtifact])
+    (:primary-key :legal-practice-isco-2611/entityId)
+    (:required [:legal-practice-isco-2611/entityId :legal-practice-isco-2611/eventType :legal-practice-isco-2611/actorId :legal-practice-isco-2611/recordedAt :legal-practice-isco-2611/isImmutable :legal-practice-isco-2611/payloadHash])
+    (:invariant "A DocumentRecord's bindingHash must be computed at bind time and cannot be modified after binding; re-binding requires creating a new Docume")
+    (:meaning "Document integrity"))
+
+  (class :legal-practice-isco-2611/PartyRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:legal-practice-isco-2611/DomainGovernedArtifact])
+    (:primary-key :legal-practice-isco-2611/entityId)
+    (:required [:legal-practice-isco-2611/entityId :legal-practice-isco-2611/partyName :legal-practice-isco-2611/partyRole :legal-practice-isco-2611/provenanceSource :legal-practice-isco-2611/registeredAt :legal-practice-isco-2611/isVerified])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A party (individual or entity) associated with a case file, with provenance tracking."))
+
+  (relation :legal-practice-isco-2611/caseFileContainsDocument
+    (:from :legal-practice-isco-2611/CaseFile)
+    (:to :legal-practice-isco-2611/DocumentRecord)
+    (:foreign-key :legal-practice-isco-2611/entityId))
+
+  (relation :legal-practice-isco-2611/caseFileInvolvesParty
+    (:from :legal-practice-isco-2611/CaseFile)
+    (:to :legal-practice-isco-2611/PartyRecord)
+    (:foreign-key :legal-practice-isco-2611/entityId))
+
+  (relation :legal-practice-isco-2611/practiceActorProcessesCaseFile
+    (:from :legal-practice-isco-2611/PracticeActor)
+    (:to :legal-practice-isco-2611/CaseFile)
+    (:foreign-key :legal-practice-isco-2611/entityId))
+
+  (relation :legal-practice-isco-2611/governorPolicyGovernsActor
+    (:from :legal-practice-isco-2611/GovernorPolicy)
+    (:to :legal-practice-isco-2611/PracticeActor)
+    (:foreign-key :legal-practice-isco-2611/entityId))
+
+  (relation :legal-practice-isco-2611/auditLedgerEntryRecordsActor
+    (:from :legal-practice-isco-2611/AuditLedgerEntry)
+    (:to :legal-practice-isco-2611/PracticeActor)
+    (:foreign-key :legal-practice-isco-2611/entityId))
+
+  (action :legal-practice-isco-2611/intake-case-file
+    (:target :legal-practice-isco-2611/CaseFile)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a new case file and trigger the initial intake state of the practice actor."))
+
+  (action :legal-practice-isco-2611/bind-document-to-case
+    (:target :legal-practice-isco-2611/DocumentRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Bind a scanned document to a case file, computing the binding hash and updating provenance."))
+
+  (action :legal-practice-isco-2611/escalate-for-approval
+    (:target :legal-practice-isco-2611/PracticeActor)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Request human-in-the-loop approval when the governor policy triggers an escalation condition."))
+
+  (action :legal-practice-isco-2611/commit-case-decision
+    (:target :legal-practice-isco-2611/CaseFile)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Commit the final decision for a case file after governor approval, writing to the audit ledger."))
+
+  (action :legal-practice-isco-2611/hold-actor-state
+    (:target :legal-practice-isco-2611/PracticeActor)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Place the practice actor into a hard hold state when a hard invariant is violated."))
+
+)
